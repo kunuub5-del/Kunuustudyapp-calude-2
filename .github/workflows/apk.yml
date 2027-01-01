@@ -1,0 +1,36 @@
+name: Build APK
+on: [push, workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Web files
+        run: |
+          mkdir -p www
+          cp index.html www/
+          node -e "const f='capacitor.config.json',fs=require('fs');const c=JSON.parse(fs.readFileSync(f));c.webDir='www';fs.writeFileSync(f,JSON.stringify(c))"
+      - name: Capacitor
+        run: |
+          npm install
+          V=$(node -p "const p=require('./package.json');const d={...p.dependencies,...p.devDependencies};(d['@capacitor/core']||'7').replace(/^\D*/,'').split('.')[0]")
+          npm install @capacitor/core@$V @capacitor/cli@$V @capacitor/android@$V
+          [ -d android ] || npx cap add android
+          npx cap sync android
+      - name: Build
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: study-app-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
