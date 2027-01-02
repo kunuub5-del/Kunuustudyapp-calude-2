@@ -535,3 +535,22 @@ go(T.run?'focus':'home');nav.snap();tick();
 </script>
 </body>
 </html>
+<script>
+(()=>{
+const f=window.fetch;
+window.fetch=(u,o)=>{if(o&&o.method==='PATCH'&&/documents\/users\/[^?\/]+$/.test(u))u+='?updateMask.fieldPaths=data&updateMask.fieldPaths=at';return f(u,o)};
+const lock=document.createElement('div');lock.style.cssText='position:fixed;inset:0;z-index:50;display:none;place-items:center;text-align:center;padding:30px;background:#080D1C;color:#fff;font-size:18px';document.body.append(lock);
+async function control(){if(!who)return lock.style.display='none';try{
+const h={Authorization:'Bearer '+await token()},get=async u=>{const r=await fetch(u,{headers:h});return r.ok?(await r.json()).fields||{}:null};
+const m=await get(DOC(who.uid).replace(/users\/.*/,'meta/app')),me=await get(DOC(who.uid));
+const why=me?.blocked?.booleanValue?'Aapka account block kiya gaya hai.':m?.maintenance?.booleanValue?(m.maintMsg?.stringValue||'App maintenance mein hai.'):'';
+lock.textContent=why;lock.style.display=why?'grid':'none';if(!m||why||!ready)return;
+const j=k=>{try{return JSON.parse(m[k].stringValue)}catch(e){return null}},id=m.noticeId?.stringValue;
+if(id&&ls.get('kunuu_notice')!==id){ls.set('kunuu_notice',id);pop('Notice',m.notice.stringValue)}
+const ver=m.tasksVer?.integerValue;if(ver&&S.adminVer!==ver){
+(j('tasks')||[]).forEach(n=>{if(!S.tasks.some(t=>t[0]===n))S.tasks.push([n,0])});
+for(const[t,subs]of Object.entries(j('examsCustom')||{})){S.custom||={};S.custom[t]||={};for(const[s,c]of Object.entries(subs))S.custom[t][s]=[...new Set([...(S.custom[t][s]||[]),...c])]}
+S.adminVer=ver;save();fillCH();draw()}}catch(e){}}
+setTimeout(control,2500);setInterval(control,60000);
+})();
+</script>
