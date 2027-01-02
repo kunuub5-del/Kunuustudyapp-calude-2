@@ -106,9 +106,9 @@ const end=()=>{el.classList.add('bye');setTimeout(()=>el.remove(),550)};el.oncli
 <section class="screen" id="notes">
 <h1>Notes</h1><input id="find" type="search" placeholder="Search notes">
 <div class="row"><select id="fs" aria-label="Filter by subject"></select><select id="fc" aria-label="Filter by chapter"></select></div>
+<div id="libList"></div>
 <div id="noteList"></div>
 <div class="card"><b>New note</b><div class="row"><select id="ns" aria-label="Subject"></select><select id="nk" aria-label="Type"><option>Text note</option><option>Formula</option><option>Short trick</option><option>Important point</option></select></div><select id="nc" aria-label="Chapter"></select><input id="nt" placeholder="Title" maxlength="80"><textarea id="nb" rows="4" placeholder="Write your note"></textarea><button class="btn" id="addNote" style="margin-top:10px;width:100%">Save note</button></div>
-<div class="card row"><span>PDF notes, viewer and offline download</span><span class="chip fix">Coming soon</span></div>
 </section>
 <section class="screen" id="progress"></section>
 <section class="screen" id="ai">
@@ -132,7 +132,7 @@ const end=()=>{el.classList.add('bye');setTimeout(()=>el.remove(),550)};el.oncli
 <div class="card"><b>Edit profile</b><label>Photo<input type="file" id="photo" accept="image/*"></label><label>Name<input id="name" maxlength="40"></label><div class="row"><label>Class<input id="cls"></label><label>Target exam<select id="exam"></select></label></div><button class="btn" id="saveP" style="margin-top:10px">Save profile</button></div>
 <div class="card"><b>App settings</b><label>Daily study goal (minutes)<input id="goal" type="number" min="10" max="1440"></label></div>
 <div id="extra"></div>
-<div class="card"><b>Account</b><div class="m" id="lwho">Login nahi kiya hai</div><button class="btn ghost" id="lout" style="margin-top:10px">Logout</button><button class="btn ghost" id="ldel" style="margin:10px 0 0 8px">Delete account</button><div class="m" id="lsync" style="margin-top:8px"></div></div>
+<div class="card"><b>Account</b><div class="m" id="lwho">Login nahi kiya hai</div><button class="btn ghost" id="lout" style="margin-top:10px">Logout</button><button class="btn ghost" id="ldel" style="margin:10px 0 0 8px">Delete account</button><div class="m" id="lsync" style="margin-top:8px"></div><div class="m" style="margin-top:8px">Aapka study data support ke liye admin ko dikh sakta hai.</div></div>
 </section>
 <section class="screen" id="achv"></section>
 <section class="screen" id="alerts"></section>
@@ -150,6 +150,8 @@ const end=()=>{el.classList.add('bye');setTimeout(()=>el.remove(),550)};el.oncli
 <nav class="liq"></nav>
 <div id="set" style="position:fixed;inset:0;background:#040710cc;display:none;place-items:center;padding:20px;z-index:4"><div class="card" style="width:100%;max-width:360px"><b>Set your own time</b><div class="row"><label>Hours<input id="h" type="number" inputmode="numeric" min="0" max="99"></label><label>Minutes<input id="m" type="number" inputmode="numeric" min="0" max="999"></label><label>Seconds<input id="sc" type="number" inputmode="numeric" min="0" max="59"></label></div><label>Break (minutes)<input id="br" type="number" inputmode="numeric" min="0" max="600"></label><button class="btn" id="done" style="width:100%;margin-top:12px">Done</button></div></div>
 <div id="pop"><div class="card"><h2 id="pt" style="margin-top:0"></h2><p id="pm" class="m"></p><button class="btn" id="close">OK</button></div></div>
+<div id="blocked" style="position:fixed;inset:0;z-index:9;display:none;place-items:center;padding:24px;background:var(--bg)"><div class="card" style="max-width:360px;text-align:center"><h2 style="margin-top:0">Ye account block kiya gaya hai</h2><p class="m">Support se sampark karein. Data surakshit hai, par save hona band hai.</p><button class="btn ghost" id="blogout" style="width:100%;margin-top:10px">Logout</button></div></div>
+<div id="maint" style="position:fixed;inset:0;z-index:9;display:none;place-items:center;padding:24px;background:var(--bg)"><div class="card" style="max-width:360px;text-align:center"><h2 style="margin-top:0" id="maintTitle">App maintenance mein hai</h2><p class="m" id="maintMsg">Kuch der baad dobara try karein.</p></div></div>
 <script>
 const $=id=>document.getElementById(id),all=(q,r=document)=>[...r.querySelectorAll(q)];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -206,9 +208,14 @@ $('extra').innerHTML=`<h2>Achievements</h2><div class="card">${badges()}</div><d
 $('feed').innerHTML=S.posts.map(p=>`<div class="card"><span class="chip">${esc(p[0])}</span> <b>${esc(S.name||'Student')}</b><div>${esc(p[1])}</div></div>`).join('')||'<div class="card m">No posts yet.</div>';
 drawNotes();save()}
 const opts=(a,first)=>(first?`<option value="">${first}</option>`:'')+a.map(x=>`<option>${x}</option>`).join('');
+let LIB=[],libLoaded=false;
+async function libFetch(){try{const r=await fetch('https://firestore.googleapis.com/v1/projects/kunuu-study-app/databases/(default)/documents/library?pageSize=200',{headers:{Authorization:'Bearer '+await token()}});if(!r.ok)return;const j=await r.json();
+LIB=(j.documents||[]).map(d=>{const f=d.fields||{};return{s:f.s?.stringValue||'',c:f.c?.stringValue||'',t:f.t?.stringValue||'File',type:f.type?.stringValue||'',data:f.data?.stringValue||''}});libLoaded=true;drawNotes()}catch(e){}}
 function drawNotes(){const q=$('find').value.toLowerCase(),s=$('fs').value,c=$('fc').value;
 const a=S.notes.map((n,i)=>[n,i]).filter(([n])=>(!s||n.s===s)&&(!c||n.c===c)&&(n.t+n.b+n.c+n.k).toLowerCase().includes(q));
-$('noteList').innerHTML=a.map(([n,i])=>`<div class="card"><div class="row"><span><span class="chip">${esc(n.k)}</span></span><button class="m fix" data-del="${i}">Delete</button></div><b>${esc(n.t)}</b><div style="white-space:pre-wrap">${esc(n.b)}</div><div class="m">${esc(n.s)}, ${esc(n.c)}</div></div>`).join('')||'<div class="card m">No notes match. Write one below.</div>'}
+$('noteList').innerHTML=a.map(([n,i])=>`<div class="card"><div class="row"><span><span class="chip">${esc(n.k)}</span></span><button class="m fix" data-del="${i}">Delete</button></div><b>${esc(n.t)}</b><div style="white-space:pre-wrap">${esc(n.b)}</div><div class="m">${esc(n.s)}, ${esc(n.c)}</div></div>`).join('')||'<div class="card m">No notes match. Write one below.</div>';
+const lib=LIB.filter(x=>(!s||x.s===s)&&(!c||x.c===c)&&(x.t+x.s+x.c).toLowerCase().includes(q));
+$('libList').innerHTML=lib.map(x=>`<div class="card row" style="align-items:center"><span><span class="chip">Teacher</span> <b>${esc(x.t)}</b><div class="m">${esc(x.s)}${x.c?', '+esc(x.c):''}</div></span><a class="btn fix" href="data:${x.type==='pdf'?'application/pdf':'image/jpeg'};base64,${x.data}" download="${esc(x.t)}.${x.type==='pdf'?'pdf':'jpg'}">Open</a></div>`).join('')||(libLoaded?'':'<div class="card m">Teacher ki files load ho rahi hain...</div>')}
 $('fs').innerHTML=opts(Object.keys(CH),'All subjects');$('ns').innerHTML=opts(Object.keys(CH));
 const chFill=()=>{$('fc').innerHTML=opts(CH[$('fs').value]||[],'All chapters')},chNew=()=>{$('nc').innerHTML=opts(CH[$('ns').value]?.length?CH[$('ns').value]:['General'])};chFill();chNew();
 $('find').oninput=drawNotes;$('fs').onchange=()=>{chFill();drawNotes()};$('fc').onchange=drawNotes;$('ns').onchange=chNew;
@@ -382,11 +389,23 @@ let tok='',tokEnd=0,ready=false;
 async function token(){if(tok&&Date.now()<tokEnd)return tok;const r=await fetch(`https://securetoken.googleapis.com/v1/token?key=${FIREBASE_KEY}`,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'refresh_token',refresh_token:who.refresh})});
 if(!r.ok){if(r.status===400){await leave()}throw 0}const j=await r.json();tok=j.id_token;tokEnd=Date.now()+3000000;return tok}
 const cloud=async(method,body)=>fetch(DOC(who.uid),{method,headers:{Authorization:'Bearer '+await token(),'Content-Type':'application/json'},body});
+const META='https://firestore.googleapis.com/v1/projects/kunuu-study-app/databases/(default)/documents/meta/app';
 const snapshot=()=>JSON.stringify(S);
-async function push(){if(!who||!ready||window.switching)return false;const data=snapshot();if(data===ls.get('kunuu_synced'))return true;try{const at=String(Date.now()),r=await cloud('PATCH',JSON.stringify({fields:{data:{stringValue:data},at:{integerValue:at}}}));if(!r.ok)throw 0;ls.set('kunuu_synced',data);ls.set('kunuu_at',at);$('lsync').textContent='Data cloud par save hai.';return true}catch(e){$('lsync').textContent='Cloud save nahi ho paya. Data is phone par hai.';return false}}
+let blocked=false;
+async function push(){if(!who||!ready||window.switching||blocked)return false;const data=snapshot();if(data===ls.get('kunuu_synced'))return true;try{const at=String(Date.now()),r=await cloud('PATCH',JSON.stringify({fields:{data:{stringValue:data},at:{integerValue:at}}}));if(!r.ok)throw 0;ls.set('kunuu_synced',data);ls.set('kunuu_at',at);$('lsync').textContent='Data cloud par save hai.';return true}catch(e){$('lsync').textContent='Cloud save nahi ho paya. Data is phone par hai.';return false}}
 function restart(data){window.switching=true;data?ls.set('kunuu',data):ls.del('kunuu');location.reload()}
+async function checkMeta(){try{const r=await fetch(META,{headers:{Authorization:'Bearer '+await token()}});if(!r.ok)return;const f=(await r.json()).fields||{};
+$('maint').style.display=f.maintenance&&f.maintenance.booleanValue?'grid':'none';
+if(f.maintMsg&&f.maintMsg.stringValue)$('maintMsg').textContent=f.maintMsg.stringValue;
+const nid=f.noticeId&&f.noticeId.stringValue,nmsg=f.notice&&f.notice.stringValue;
+if(nid&&nmsg&&ls.get('kunuu_notice_seen')!==nid){ls.set('kunuu_notice_seen',nid);pop('Notice',nmsg)}
+const jget=(v,d)=>{try{return JSON.parse(v)}catch(e){return d}};
+mergeAdminConfig({examNames:jget(f.examNames&&f.examNames.stringValue,[]),examsCustom:jget(f.examsCustom&&f.examsCustom.stringValue,{}),tasks:jget(f.tasks&&f.tasks.stringValue,[]),tasksVer:Number((f.tasksVer&&f.tasksVer.integerValue)||0)});
+libFetch();
+}catch(e){}}
 async function pull(){try{const r=await cloud('GET');if(r.status===404){ready=true;return push()}if(!r.ok)throw 0;const f=(await r.json()).fields,at=+f.at.integerValue;
-if(at>+(ls.get('kunuu_at')||0)){ls.set('kunuu_at',at);ls.set('kunuu_synced',f.data.stringValue);return restart(f.data.stringValue)}ready=true;push()}catch(e){$('lsync').textContent='Cloud se connect nahi ho paya.'}}
+blocked=!!(f.blocked&&f.blocked.booleanValue);$('blocked').style.display=blocked?'grid':'none';
+if(at>+(ls.get('kunuu_at')||0)){ls.set('kunuu_at',at);ls.set('kunuu_synced',f.data.stringValue);return restart(f.data.stringValue)}ready=true;if(!blocked)push();checkMeta()}catch(e){$('lsync').textContent='Cloud se connect nahi ho paya.'}}
 async function signedIn(j){const owner=ls.get('kunuu_owner');who={uid:j.localId,email:j.email,refresh:j.refreshToken};tok=j.idToken;tokEnd=Date.now()+3000000;ls.set('kunuu_auth',JSON.stringify(who));
 if(owner&&owner!==who.uid){ls.set('kunuu_data_'+owner,snapshot());ls.set('kunuu_owner',who.uid);ls.del('kunuu_at');ls.del('kunuu_synced');return restart(ls.get('kunuu_data_'+who.uid))}
 ls.set('kunuu_owner',who.uid);gate(who.email);await pull()}
@@ -409,8 +428,9 @@ $('lout').onclick=async()=>{if(!await push())return pop('Logout ruk gaya','Data 
 let sure=0;$('ldel').onclick=async()=>{if(Date.now()-sure>5000){sure=Date.now();return pop('Account delete karein?','Saara data hamesha ke liye mit jayega. Pakka ho to 5 second ke andar Delete account dobara dabayein.')}
 try{window.switching=true;const r=await cloud('DELETE');if(!r.ok&&r.status!==404)throw 0;const d=await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:delete?key=${FIREBASE_KEY}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:await token()})});if(!d.ok)throw 0;
 ['kunuu_data_'+who.uid,'kunuu_auth','kunuu_owner','kunuu_at','kunuu_synced','kunuu_user','kunuu'].forEach(ls.del);location.reload()}catch(e){window.switching=false;pop('Delete nahi hua','Internet check karein, ya logout karke dobara login karein aur phir try karein.')}};
+$('blogout').onclick=()=>leave();
 gate(who?.email);if(who)setTimeout(pull,0);
-setInterval(push,20000);document.addEventListener('visibilitychange',()=>{if(document.hidden)push()});
+setInterval(push,20000);setInterval(()=>{if(who)checkMeta()},60000);document.addEventListener('visibilitychange',()=>{if(document.hidden)push()});
 
 /* ---------- exams ---------- */
 const L=s=>s.split(';'),CET={...CH};
@@ -433,7 +453,7 @@ $('fs').innerHTML=opts(Object.keys(CH),'All subjects');$('ns').innerHTML=opts(Ob
 $('exam').innerHTML=opts(Object.keys(EXAMS));$('exam').value=t}
 function setExam(t,name){S.track=t;S.exam=t==='Other exam'?name||S.exam:t;subject='';fillCH();
 Object.keys(CH).forEach(s=>{if(!S.subs.some(x=>x[0]===s||s==='Mathematics'&&x[0]==='Maths'))S.subs.push([s,0,45,10])});inputs();draw()}
-document.body.insertAdjacentHTML('beforeend',`<div id="pick" style="position:fixed;inset:0;background:#080D1Cf2;display:none;overflow:auto;padding:24px 16px;z-index:4"><div style="max-width:420px;margin:auto"><h1>Which exam are you preparing for?</h1><p class="m">You can change this later in Profile.</p>${Object.keys(EXAMS).slice(0,-1).map(t=>`<button class="card res" data-exam="${t}">${t}</button>`).join('')}<div class="card"><b>Any other exam</b><input id="oname" maxlength="50" placeholder="Type your exam name"><button class="btn" data-exam="Other exam" style="width:100%;margin-top:10px">Continue</button></div></div></div>`);
+document.body.insertAdjacentHTML('beforeend',`<div id="pick" style="position:fixed;inset:0;background:#080D1Cf2;display:none;overflow:auto;padding:24px 16px;z-index:4"><div id="pickInner" style="max-width:420px;margin:auto"></div></div>`);
 const _d2=draw;draw=function(){_d2();const t=S.track||'MHT-CET (PCM)';
 $('study').insertAdjacentHTML('beforeend',`<div class="card row"><input id="cname" maxlength="50" placeholder="${subject?'New chapter name':'New subject name'}" style="margin:0"><button class="btn fix" data-add>Add</button></div>${subject?'':'<button class="btn ghost" data-pick style="width:100%;margin-top:12px">Change exam</button>'}<p class="m">Chapter lists are starter lists. Check the official syllabus for ${esc(S.exam)} and add what is missing.</p>`)};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-exam],[data-add],[data-pick]');if(!b)return;
@@ -441,7 +461,16 @@ if(b.dataset.pick!==undefined){$('pick').style.display='block';return}
 if(b.dataset.exam){const n=clean($('oname').value);if(b.dataset.exam==='Other exam'&&!n)return pop('Name your exam','Type the exam name first.');setExam(b.dataset.exam,n);$('pick').style.display='none';return}
 const v=clean($('cname').value);if(!v)return;const t=S.track||'MHT-CET (PCM)',c=S.custom[t]=S.custom[t]||{};if(subject)(c[subject]=c[subject]||[]).push(v);else c[v]=c[v]||[];const keepS=subject;setExam(t,S.exam);subject=keepS;draw()});
 const ICONS=['📐','🩺','🔬','🧬','🎓','🎖️','⚙️','📊','⚖️','🏛️','📝','🏦','🚆','🧮','📚'];
-all('#pick .res').forEach((b,i)=>{b.style.setProperty('--i',i);b.insertAdjacentHTML('afterbegin',`<span class="ei" aria-hidden="true">${ICONS[i]}</span>`)});all('#pick .card:not(.res)').forEach(c=>c.style.setProperty('--i',15));
+function buildPicker(){const names=Object.keys(EXAMS).slice(0,-1);
+$('pickInner').innerHTML=`<h1>Which exam are you preparing for?</h1><p class="m">You can change this later in Profile.</p>${names.map(t=>`<button class="card res" data-exam="${t}">${t}</button>`).join('')}<div class="card"><b>Any other exam</b><input id="oname" maxlength="50" placeholder="Type your exam name"><button class="btn" data-exam="Other exam" style="width:100%;margin-top:10px">Continue</button></div>`;
+all('#pick .res').forEach((b,i)=>{b.style.setProperty('--i',i);b.insertAdjacentHTML('afterbegin',`<span class="ei" aria-hidden="true">${ICONS[i%ICONS.length]}</span>`)});all('#pick .card:not(.res)').forEach(c=>c.style.setProperty('--i',names.length))}
+buildPicker();
+function mergeAdminConfig(cfg){if(!cfg)return;
+(cfg.examNames||[]).forEach(n=>{if(n&&!EXAMS[n])EXAMS[n]={}});
+for(const[track,subs] of Object.entries(cfg.examsCustom||{})){EXAMS[track]=EXAMS[track]||{};for(const[sub,chs] of Object.entries(subs||{}))EXAMS[track][sub]=[...new Set([...(EXAMS[track][sub]||[]),...(chs||[])])]}
+buildPicker();fillCH();draw();
+const tasks=cfg.tasks||[],ver=cfg.tasksVer||0;
+if(ver>+(ls.get('kunuu_tasks_ver')||0)){tasks.forEach(n=>{if(n&&!S.tasks.some(t=>t[0]===n))S.tasks.push([n,0])});ls.set('kunuu_tasks_ver',String(ver));save();draw()}}
 let choosing=false;$('pick').addEventListener('click',e=>{const b=e.target.closest('[data-exam]');if(!b||b.dataset.go2)return;if(b.dataset.exam==='Other exam'&&!clean($('oname').value))return;e.stopPropagation();if(choosing)return;choosing=true;b.classList.add('chosen');party();
 setTimeout(()=>{choosing=false;b.dataset.go2=1;b.click();delete b.dataset.go2;b.classList.remove('chosen')},550)});
 fillCH();if(!S.track)$('pick').style.display='block';
