@@ -355,7 +355,7 @@ setInterval(()=>{const c=S.nf.length;check();if(S.nf.length!==c)save()},60000);
 const editMe=e=>{if(!e.target.closest('[data-edit]'))return;go('profile');setTimeout(()=>{$('name').closest('.card').scrollIntoView({block:'center'});$('name').focus({preventScroll:true})},80)};
 document.addEventListener('click',editMe);document.addEventListener('keydown',e=>{if(e.key==='Enter')editMe(e)});
 /* ---------- AI doubt solver ---------- */
-const AI_URL='https://kunuu-ai.kunuub5.workers.dev'; /* for the APK: your own server address. Never put an API key in this file. */
+const AI_URL=''; /* for the APK: your own server address. Never put an API key in this file. */
 let aiHist=[],aiBusy=false,aiSample=null;
 const aiBubble=(text,mine)=>{const d=document.createElement('div');d.className='card';d.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;'+(mine?'margin-left:36px;background:#8057ff44':'');d.textContent=text;$('aichat').append(d);return d};
 if(AI_URL)$('aipic').hidden=false;
@@ -365,17 +365,25 @@ const aiName=()=>$('ainame').textContent=$('aiimg').files[0]?'✅ '+$('aiimg').f
 $('aiimg').onchange=aiName;
 all('[data-q]').forEach(b=>b.onclick=()=>{$('aiq').value=b.dataset.q;$('aiq').focus()});
 $('ainew').onclick=()=>{if(aiBusy)return;aiHist=[];$('aichat').textContent='';$('aiq').value='';$('aiimg').value='';aiName()};
+const AILOG=id=>`https://firestore.googleapis.com/v1/projects/kunuu-study-app/databases/(default)/documents/aiLogs/${id}`;
+let AI_OFF=false;
+async function aiLogCreate(q){const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+try{await fetch(AILOG(id),{method:'PATCH',headers:{Authorization:'Bearer '+await token(),'Content-Type':'application/json'},body:JSON.stringify({fields:{uid:{stringValue:who.uid},email:{stringValue:who.email||''},name:{stringValue:S.name||''},exam:{stringValue:S.exam||''},q:{stringValue:q.slice(0,1000)},a:{stringValue:''},ts:{integerValue:String(Date.now())}}})})}catch(e){}
+return id}
+async function aiLogAnswer(id,a){try{await fetch(AILOG(id)+'?updateMask.fieldPaths=a',{method:'PATCH',headers:{Authorization:'Bearer '+await token(),'Content-Type':'application/json'},body:JSON.stringify({fields:{a:{stringValue:a.slice(0,2000)}}})})}catch(e){}}
 $('aiask').onclick=async()=>{if(aiBusy)return;const q=$('aiq').value.trim(),img=$('aipic').hidden?null:$('aiimg').files[0];
 if(!q&&!img)return pop('Question missing','Type your question or add a photo.');
+if(AI_OFF)return pop('AI band hai','Admin ne filhal AI doubt solver band kar rakha hai.');
 if(!aiSample&&!AI_URL)return pop('AI not connected','AI needs a server connection in this version.');
 aiBusy=true;$('aiask').disabled=true;const text=q||'Solve the question in this photo.';
+const logId=who?await aiLogCreate(text):null;
 const mine=aiBubble(text+(img?' 📷':''),true),out=aiBubble('');out.innerHTML='<span class="dots" aria-label="Soch raha hoon"><i></i><i></i><i></i></span>';
 const rules=`You are a study tutor for a student preparing for ${S.exam}. Solve step by step, then give the final answer. Use the language of the question (Hinglish stays Hinglish). Use plain text, no LaTeX or Markdown. If the question is unclear or incomplete, say what is missing. Only help with study topics.`;
 const msgs=[...aiHist.slice(-6),{role:'user',content:text}];
 try{const input=[{role:'user',content:rules},{role:'assistant',content:'OK.'},...msgs];let a;
 if(aiSample)a=(await aiSample(input,{cache:false,images:img?[img]:undefined,onText:u=>out.textContent=u.text})).text;
 else{const send=img?[...input.slice(0,-1),{role:'user',content:[{type:'image',source:{type:'base64',media_type:'image/jpeg',data:await aiShrink(img)}},{type:'text',text}]}]:input;const r=await fetch(AI_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:send})});if(!r.ok)throw{code:r.status===429?'rate_limited':''};a=(await r.json()).text}
-out.textContent=a;aiHist=[...msgs,{role:'assistant',content:a}];$('aiq').value='';$('aiimg').value='';aiName()}
+out.textContent=a;aiHist=[...msgs,{role:'assistant',content:a}];$('aiq').value='';$('aiimg').value='';aiName();if(logId)aiLogAnswer(logId,a)}
 catch(e){mine.remove();out.remove();pop('Answer nahi mila',e&&e.code==='rate_limited'?'Limit ho gayi. Thodi der baad try karein.':'Connection ya permission check karke dobara try karein.')}
 aiBusy=false;$('aiask').disabled=false};
 /* ---------- email login (Firebase Authentication) ---------- */
@@ -402,6 +410,9 @@ if(nid&&nmsg&&ls.get('kunuu_notice_seen')!==nid){ls.set('kunuu_notice_seen',nid)
 const jget=(v,d)=>{try{return JSON.parse(v)}catch(e){return d}};
 mergeAdminConfig({examNames:jget(f.examNames&&f.examNames.stringValue,[]),examsCustom:jget(f.examsCustom&&f.examsCustom.stringValue,{}),tasks:jget(f.tasks&&f.tasks.stringValue,[]),tasksVer:Number((f.tasksVer&&f.tasksVer.integerValue)||0)});
 libFetch();
+AI_OFF=!!(f.aiOff&&f.aiOff.booleanValue);
+const wasOff=COMMUNITY_OFF;COMMUNITY_OFF=!!(f.communityOff&&f.communityOff.booleanValue);
+if(wasOff!==COMMUNITY_OFF&&typeof renderC==='function')renderC();
 }catch(e){}}
 async function pull(){try{const r=await cloud('GET');if(r.status===404){ready=true;return push()}if(!r.ok)throw 0;const f=(await r.json()).fields,at=+f.at.integerValue;
 blocked=!!(f.blocked&&f.blocked.booleanValue);$('blocked').style.display=blocked?'grid':'none';
@@ -477,6 +488,7 @@ fillCH();if(!S.track)$('pick').style.display='block';
 /* ---------- community: shared when a database is available, otherwise this device only ---------- */
 S.me=Object.assign({m:[],g:[],j:[],live:null},S.me);S.blocked=S.blocked||[];
 let me=S.me,others=[],myId='me',ref=null,room='all',cview='chat',queue=Promise.resolve(),online=false,lastSend=0;
+let COMMUNITY_OFF=false;
 const arr=a=>Array.isArray(a)?a:[];
 const everyone=()=>[{...me,id:myId,n:S.name},...others.filter(p=>p.id!==myId&&!S.blocked.includes(p.id))];
 const groups=()=>everyone().flatMap(p=>arr(p.g).map(g=>({id:String(g.id),name:String(g.name),img:/^data:image\/jpeg;base64,[\w+\/=]+$/.test(g.img)&&g.img.length<12000?g.img:'',by:p.n})));
@@ -488,7 +500,8 @@ document.body.insertAdjacentHTML('beforeend',`<div id="ged" style="position:fixe
 let newImg='';
 $('eimg').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image(),url=URL.createObjectURL(f);im.onerror=()=>pop('Image not supported','Choose a JPG or PNG image.');im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=72;const m=Math.min(im.width,im.height);c.getContext('2d').drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,72,72);newImg=c.toDataURL('image/jpeg',.7);URL.revokeObjectURL(url)};im.src=url};
 function publish(){me.n=S.name;save();if(ref){const data=JSON.parse(JSON.stringify(me));queue=queue.then(()=>ref.set(data)).catch(()=>pop('Not sent','The community could not be updated. Check your access and connection.'))}renderC()}
-function renderC(){const g=groups().find(x=>x.id===room);if(room!=='all'&&!g)room='all';const list=cview==='groups';
+function renderC(){if(COMMUNITY_OFF){$('cnote').textContent='Admin ne filhal community band kar rakhi hai.';$('chead').innerHTML='';$('gmake').style.display='none';$('compose').style.display='none';$('cbody').innerHTML='<div class="card m">Community abhi band hai.</div>';return}
+const g=groups().find(x=>x.id===room);if(room!=='all'&&!g)room='all';const list=cview==='groups';
 $('cnote').textContent=online?'Your name, messages and study status are visible to other members. Never share phone numbers or personal details.':'Offline mode: messages stay on this device.';
 $('chead').innerHTML=`<button class="btn ${!list&&room==='all'?'':'ghost'}" data-c="all">All students</button><button class="btn ${list||room!=='all'?'':'ghost'}" data-c="groups">Communities</button>`;
 $('gmake').style.display=list?'':'none';$('compose').style.display=list?'none':'';
@@ -500,6 +513,7 @@ $('cbody').innerHTML=(g?`<div class="card glow"><div class="row">${gpic(g.img,g.
 const needName=()=>{if(S.name)return false;pop('Add your name first','Set your name in Profile before using Community.');return true};
 const bad=v=>/https?:|www\.|\S+@\S+\.\S+|\d[\d\s-]{8,}\d|(.)\1{7}|casino|betting|loan|sex|porn/i.test(v);
 document.addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(e.target.closest('#stop')&&me.live){me.live=null;publish()}if(!b)return;const a=b.dataset.c,id=b.dataset.id;
+if(COMMUNITY_OFF&&(a==='send'||a==='make'))return pop('Community band hai','Admin ne filhal community band kar rakhi hai.');
 if(a==='all'){cview='chat';room='all'}else if(a==='groups')cview='groups';else if(a==='cancel'){$('ged').style.display='none';return}else if(a==='block'){S.blocked.push(id);save()}
 else{if(needName())return;
 if(a==='edit'){const x=me.g.find(x=>x.id===room);if(!x)return;newImg=x.img||'';$('ename').value=x.name;$('eimg').value='';$('ged').style.display='grid';return}
