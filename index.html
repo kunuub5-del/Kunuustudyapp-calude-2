@@ -355,7 +355,7 @@ setInterval(()=>{const c=S.nf.length;check();if(S.nf.length!==c)save()},60000);
 const editMe=e=>{if(!e.target.closest('[data-edit]'))return;go('profile');setTimeout(()=>{$('name').closest('.card').scrollIntoView({block:'center'});$('name').focus({preventScroll:true})},80)};
 document.addEventListener('click',editMe);document.addEventListener('keydown',e=>{if(e.key==='Enter')editMe(e)});
 /* ---------- AI doubt solver ---------- */
-const AI_URL=''; /* for the APK: your own server address. Never put an API key in this file. */
+const AI_URL='https://kunuu-ai.kunuub5.workers.dev'; /* for the APK: your own server address. Never put an API key in this file. */
 let aiHist=[],aiBusy=false,aiSample=null;
 const aiBubble=(text,mine)=>{const d=document.createElement('div');d.className='card';d.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;'+(mine?'margin-left:36px;background:#8057ff44':'');d.textContent=text;$('aichat').append(d);return d};
 if(AI_URL)$('aipic').hidden=false;
